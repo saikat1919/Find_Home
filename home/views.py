@@ -14,7 +14,7 @@ from django.utils import timezone
 def home(request):
     """Homepage with search functionality"""
     form = SearchForm(request.GET)
-    listings = HouseListing.objects.filter(status='available', is_reported=False)
+    listings = HouseListing.objects.filter(status='available', is_reported=False).order_by("-created_at")
     
     if form.is_valid():
         query = form.cleaned_data.get('query')

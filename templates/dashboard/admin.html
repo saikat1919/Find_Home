@@ -12,7 +12,6 @@
             </div>
         </div>
         
-        <!-- Statistics Cards -->
         <div class="row mb-4">
             <div class="col-md-3">
                 <div class="card bg-primary text-white">
@@ -76,9 +75,7 @@
             </div>
         </div>
 
-        <!-- Management Sections -->
         <div class="row">
-            <!-- Recent Listings -->
             <div class="col-md-6">
                 <div class="card mb-4">
                     <div class="card-header">
@@ -91,9 +88,9 @@
                             {% for listing in recent_listings %}
                                 <div class="d-flex align-items-center mb-3 pb-3 border-bottom">
                                     {% if listing.images.first %}
-                                        <img src="{{ listing.images.first.image.url }}" class="rounded me-3" style="width: 50px; height: 50px; object-fit: cover;" alt="Property">
+                                        <img src="{{ listing.images.first.image.url }}" class="rounded me-3 listing-thumbnail" alt="Property">
                                     {% else %}
-                                        <div class="bg-light rounded me-3 d-flex align-items-center justify-content-center" style="width: 50px; height: 50px;">
+                                        <div class="bg-light rounded me-3 d-flex align-items-center justify-content-center listing-thumbnail">
                                             <i class="fas fa-home text-muted"></i>
                                         </div>
                                     {% endif %}
@@ -114,7 +111,6 @@
                 </div>
             </div>
 
-            <!-- Pending Reports -->
             <div class="col-md-6">
                 <div class="card mb-4">
                     <div class="card-header">
@@ -151,7 +147,6 @@
             </div>
         </div>
 
-        <!-- User Management -->
         <div class="row">
             <div class="col-12">
                 <div class="card">
@@ -179,7 +174,7 @@
                                             <tr>
                                                 <td>
                                                     <div class="d-flex align-items-center">
-                                                        <div class="bg-primary rounded-circle d-flex align-items-center justify-content-center me-2" style="width: 35px; height: 35px;">
+                                                        <div class="bg-primary rounded-circle d-flex align-items-center justify-content-center me-2 user-avatar">
                                                             <span class="text-white small">{{ user.first_name.0|default:user.username.0|upper }}</span>
                                                         </div>
                                                         <div>

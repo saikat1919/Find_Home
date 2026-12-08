@@ -1,35 +1,28 @@
 {% extends 'base.html' %}
-<style>
-    .rent{
-        text-decoration: black;
-    }
-</style>
 {% block content %}
-<!-- Hero Section -->
 <section class="hero-section">
     <div class="container text-center">
         <h1 class="display-4 mb-4">Find Your Perfect Home</h1>
         <p class="lead mb-4">Discover ideal rental properties for students and families</p>
         
-        <!-- Search Form -->
         <div class="row justify-content-center">
             <div class="col-lg-8">
                 <form method="GET" class="bg-white p-4 rounded shadow">
                     <div class="d-flex flex-wrap gap-2 align-items-end">
-                        <div class="flex-fill" style="min-width: 200px;">
+                        <div class="flex-fill search-query">
                             {{ form.query }}
                         </div>
-                        <div style="min-width: 150px;">
+                        <div class="search-house-type">
                             {{ form.house_type }}
                         </div>
-                        <div style="min-width: 100px;">
+                        <div class="search-rent">
                             {{ form.min_rent }}
                         </div>
-                        <div style="min-width: 100px;">
+                        <div class="search-rent">
                             {{ form.max_rent }}
                         </div>
                         <div>
-                            <button type="submit" class="btn btn-primary px-3" style="height: 31px;">
+                            <button type="submit" class="btn btn-primary px-3 search-submit">
                                 <i class="fas fa-search"></i>
                             </button>
                         </div>
@@ -40,7 +33,6 @@
     </div>
 </section>
 
-<!-- Listings Section -->
 <section class="py-5">
     <div class="container">
         <h2 class="text-center mb-5">Available Properties</h2>
@@ -59,9 +51,9 @@
                 <div class="col-lg-4 col-md-6 mb-4">
                     <div class="card listing-card card-hover h-100">
                         {% if listing.images.first %}
-                            <img src="{{ listing.images.first.image.url }}" class="card-img-top" style="height: 200px; object-fit: cover;" alt="{{ listing.title }}">
+                            <img src="{{ listing.images.first.image.url }}" class="card-img-top home-listing-image" alt="{{ listing.title }}">
                         {% else %}
-                            <div class="card-img-top bg-light d-flex align-items-center justify-content-center" style="height: 200px;">
+                            <div class="card-img-top home-listing-image bg-light d-flex align-items-center justify-content-center">
                                 <i class="fas fa-home fa-3x text-muted"></i>
                             </div>
                         {% endif %}
@@ -89,11 +81,11 @@
                                     
                                     {% if user.is_authenticated and user.userprofile.user_type == 'renter' %}
                                         {% if listing.pk in user.savedlisting_set.all.values_list %}
-                                            <button class="btn btn-danger" id="save-btn-{{ listing.pk }}" onclick="toggleSave({{ listing.pk }})">
+                                            <button class="btn btn-danger" type="button" data-save-url="{% url 'save_listing' listing.pk %}">
                                                 <i class="fas fa-heart"></i> Saved
                                             </button>
                                         {% else %}
-                                            <button class="btn btn-outline-danger" id="save-btn-{{ listing.pk }}" onclick="toggleSave({{ listing.pk }})">
+                                            <button class="btn btn-outline-danger" type="button" data-save-url="{% url 'save_listing' listing.pk %}">
                                                 <i class="far fa-heart"></i> Save
                                             </button>
                                         {% endif %}
@@ -113,7 +105,6 @@
             {% endfor %}
         </div>
         
-        <!-- Pagination -->
         {% if listings.has_other_pages %}
             <nav aria-label="Page navigation" class="mt-4">
                 <ul class="pagination justify-content-center">

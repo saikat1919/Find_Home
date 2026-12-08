@@ -19,7 +19,6 @@
             </div>
         </div>
         
-        <!-- New Interests Notifications -->
         {% if new_interests %}
             <div class="row mb-4">
                 <div class="col-12">
@@ -51,7 +50,6 @@
             </div>
         {% endif %}
         
-        <!-- My Listings -->
         <div class="row">
             <div class="col-12">
                 <div class="card">
@@ -80,9 +78,9 @@
                                                 <td>
                                                     <div class="d-flex align-items-center">
                                                         {% if listing.images.first %}
-                                                            <img src="{{ listing.images.first.image.url }}" class="rounded me-2" style="width: 40px; height: 40px; object-fit: cover;" alt="Property">
+                                                            <img src="{{ listing.images.first.image.url }}" class="rounded me-2 listing-thumbnail listing-thumbnail-small" alt="Property">
                                                         {% else %}
-                                                            <div class="bg-light rounded me-2 d-flex align-items-center justify-content-center" style="width: 40px; height: 40px;">
+                                                            <div class="bg-light rounded me-2 d-flex align-items-center justify-content-center listing-thumbnail listing-thumbnail-small">
                                                                 <i class="fas fa-home text-muted"></i>
                                                             </div>
                                                         {% endif %}

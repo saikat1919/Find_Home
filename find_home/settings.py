@@ -1,6 +1,7 @@
 import os
 from pathlib import Path
 import dj_database_url
+from dotenv import dotenv_values
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -21,7 +22,10 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
-    'home',
+    'listings.apps.ListingsConfig',
+    'accounts',
+    'chat',
+    'rental_assistant',
 ]
 
 
@@ -92,3 +96,8 @@ MEDIA_ROOT = BASE_DIR / 'media'
 LOGIN_URL = 'login'
 LOGIN_REDIRECT_URL = 'dashboard'
 LOGOUT_REDIRECT_URL = '/'
+
+_local_env = dotenv_values(BASE_DIR / '.env', encoding='utf-8-sig', interpolate=False)
+GROQ_API_KEY = os.environ.get('GROQ_API_KEY', _local_env.get('GROQ_API_KEY')) or ''
+GROQ_MODEL = os.environ.get('GROQ_MODEL', _local_env.get('GROQ_MODEL')) or 'openai/gpt-oss-20b'
+del _local_env

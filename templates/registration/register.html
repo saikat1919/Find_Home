@@ -1,4 +1,5 @@
 {% extends 'base.html' %}
+{% load static %}
 
 {% block title %}Register - Find Home{% endblock %}
 
@@ -17,7 +18,6 @@
                         <form method="post">
                             {% csrf_token %}
                             
-                            <!-- User Type Selection -->
                             <div class="mb-4">
                                 <label class="form-label">I want to register as:</label>
                                 <div class="row">
@@ -120,29 +120,8 @@
     </div>
 </section>
 
-<script>
-    document.addEventListener('DOMContentLoaded', function() {
-        // Add form-control class to all form inputs
-        const inputs = document.querySelectorAll('input[type="text"], input[type="email"], input[type="password"], select');
-        inputs.forEach(input => {
-            input.classList.add('form-control');
-        });
-        
-        // Handle user type selection visual feedback
-        const userTypeRadios = document.querySelectorAll('input[name="user_type"]');
-        userTypeRadios.forEach(radio => {
-            radio.addEventListener('change', function() {
-                // Remove selection from all cards
-                document.querySelectorAll('.card').forEach(card => {
-                    card.classList.remove('border-primary');
-                });
-                
-                // Add selection to chosen card
-                if (this.checked) {
-                    this.closest('.card').classList.add('border-primary');
-                }
-            });
-        });
-    });
-</script>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/register.js' %}"></script>
 {% endblock %}

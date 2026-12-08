@@ -14,7 +14,6 @@
         
         <div class="row">
             <div class="col-md-6">
-                <!-- Saved Listings -->
                 <div class="card mb-4">
                     <div class="card-header">
                         <h5 class="mb-0">
@@ -25,9 +24,9 @@
                         {% for saved in saved_listings %}
                             <div class="d-flex align-items-center mb-3 pb-3 border-bottom">
                                 {% if saved.listing.images.first %}
-                                    <img src="{{ saved.listing.images.first.image.url }}" class="rounded me-3" style="width: 60px; height: 60px; object-fit: cover;" alt="Property">
+                                    <img src="{{ saved.listing.images.first.image.url }}" class="rounded me-3 listing-thumbnail listing-thumbnail-large" alt="Property">
                                 {% else %}
-                                    <div class="bg-light rounded me-3 d-flex align-items-center justify-content-center" style="width: 60px; height: 60px;">
+                                    <div class="bg-light rounded me-3 d-flex align-items-center justify-content-center listing-thumbnail listing-thumbnail-large">
                                         <i class="fas fa-home text-muted"></i>
                                     </div>
                                 {% endif %}
@@ -48,7 +47,6 @@
             </div>
             
             <div class="col-md-6">
-                <!-- Interest History -->
                 <div class="card mb-4">
                     <div class="card-header">
                         <h5 class="mb-0">
@@ -59,9 +57,9 @@
                         {% for interest in interests %}
                             <div class="d-flex align-items-center mb-3 pb-3 border-bottom">
                                 {% if interest.listing.images.first %}
-                                    <img src="{{ interest.listing.images.first.image.url }}" class="rounded me-3" style="width: 60px; height: 60px; object-fit: cover;" alt="Property">
+                                    <img src="{{ interest.listing.images.first.image.url }}" class="rounded me-3 listing-thumbnail listing-thumbnail-large" alt="Property">
                                 {% else %}
-                                    <div class="bg-light rounded me-3 d-flex align-items-center justify-content-center" style="width: 60px; height: 60px;">
+                                    <div class="bg-light rounded me-3 d-flex align-items-center justify-content-center listing-thumbnail listing-thumbnail-large">
                                         <i class="fas fa-home text-muted"></i>
                                     </div>
                                 {% endif %}

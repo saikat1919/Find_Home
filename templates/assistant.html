@@ -1,0 +1,97 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}Rental Assistant - Find Home{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/assistant.css' %}">{% endblock %}
+
+{% block content %}
+<section class="rental-chat" aria-labelledby="assistant-title">
+    <header class="rental-chat__header">
+        <div class="rental-chat__identity">
+            <span class="rental-chat__mark" aria-hidden="true"><i class="fas fa-house"></i></span>
+            <h1 id="assistant-title">Rental Assistant</h1>
+        </div>
+        {% if question %}
+        <form method="post" action="{% url 'rental_assistant' %}">
+            {% csrf_token %}
+            <button class="new-chat" type="submit" name="reset"><span aria-hidden="true">+</span> New chat</button>
+        </form>
+        {% endif %}
+    </header>
+    <div class="rental-chat__thread" tabindex="0" aria-label="Recent conversation and matching homes">
+        {% if not question %}
+        <div class="chat-welcome">
+            <div class="chat-welcome__symbol" aria-hidden="true"><i class="far fa-comments"></i></div>
+            <h2>What kind of home are you looking for?</h2>
+            <p>Tell me your preferred area, monthly budget, or how much space you need.</p>
+            <div class="chat-prompts" hidden>
+                <button type="button">Family homes in Uttara</button>
+                <button type="button">Rent under ৳25,000</button>
+                <button type="button">3 bedrooms and 2 bathrooms</button>
+            </div>
+        </div>
+        {% endif %}
+        {% for message in earlier_messages %}
+        <div class="chat-turn{% if message.role == 'user' %} chat-turn--user{% endif %}">
+            <strong>{% if message.role == 'user' %}You{% else %}Rental Assistant{% endif %}</strong>
+            <p>{{ message.content|linebreaksbr }}</p>
+        </div>
+        {% endfor %}
+        {% if question %}
+        <div class="chat-turn chat-turn--user" id="latest-question">
+            <strong>You</strong><p>{{ question }}</p>
+        </div>
+        {% if reply %}
+        <div class="chat-turn"><strong>Rental Assistant</strong><p>{{ reply|linebreaksbr }}</p></div>
+        {% endif %}
+        {% endif %}
+        {% if page != None %}
+        <section class="chat-matches" id="matching-homes" aria-labelledby="match-count">
+            <h2 id="match-count">{{ page.paginator.count }} matching home{{ page.paginator.count|pluralize }}</h2>
+            <p class="chat-criteria">{{ criteria }}</p>
+            {% for listing in page %}
+            <article class="chat-home">
+                {% with image=listing.images.all.0 %}{% if image %}
+                <img src="{{ image.image.url }}" alt="" loading="lazy">
+                {% endif %}{% endwith %}
+                <div class="chat-home__info">
+                    <div class="chat-home__heading">
+                        <h3><a href="{{ listing.get_absolute_url }}">{{ listing.title }}</a></h3>
+                        <span class="chat-price">৳{{ listing.rent|floatformat:"-2g" }}<small>/mo</small></span>
+                    </div>
+                    <p class="chat-location">{{ listing.area }} · {{ listing.get_house_type_display }}</p>
+                    <ul class="chat-rooms">
+                        {% if listing.bedrooms != None %}<li>{{ listing.bedrooms }} bedroom{{ listing.bedrooms|pluralize }}</li>{% endif %}
+                        {% if listing.dining_rooms != None %}<li>{{ listing.dining_rooms }} dining room{{ listing.dining_rooms|pluralize }}</li>{% endif %}
+                        {% if listing.balconies != None %}<li>{{ listing.balconies }} balcon{{ listing.balconies|pluralize:"y,ies" }}</li>{% endif %}
+                        {% if listing.bathrooms != None %}<li>{{ listing.bathrooms }} bathroom{{ listing.bathrooms|pluralize }}</li>{% endif %}
+                    </ul>
+                    <p>{{ listing.description|truncatewords:28 }}</p>
+                </div>
+            </article>
+            {% empty %}
+            <p>Try another area or a wider budget. Homes with unknown room counts are excluded when you set a room minimum.</p>
+            {% endfor %}
+            {% if page.has_other_pages %}
+            <nav class="chat-pagination" aria-label="Matching homes">
+                {% if page.has_previous %}<a href="?page={{ page.previous_page_number }}#matching-homes">Previous</a>{% endif %}
+                <span>Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
+                {% if page.has_next %}<a href="?page={{ page.next_page_number }}#matching-homes">Next</a>{% endif %}
+            </nav>
+            {% endif %}
+        </section>
+        {% endif %}
+    </div>
+    <form class="chat-composer" method="post" action="{% url 'rental_assistant' %}">
+        {% csrf_token %}
+        <label for="assistant-question">{% if question %}Your follow-up{% else %}Your message{% endif %}</label>
+        <div class="chat-input">
+            <textarea name="question" id="assistant-question" rows="2" maxlength="500" required aria-describedby="chat-privacy" placeholder="{% if question %}Refine your search…{% else %}Ask about available homes…{% endif %}">{{ draft }}</textarea>
+            <button type="submit">Send <span aria-hidden="true">↑</span></button>
+        </div>
+        <p class="chat-error" role="alert"{% if not error %} hidden{% endif %}>{{ error }}</p>
+        <p class="chat-status" role="status"></p>
+        <small id="chat-privacy">Your messages and matching listing details are sent to Groq to generate replies.</small>
+    </form>
+</section>
+{% endblock %}
+{% block extra_js %}<script src="{% static 'js/assistant.js' %}"></script>{% endblock %}

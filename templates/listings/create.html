@@ -1,4 +1,5 @@
 {% extends 'base.html' %}
+{% load static %}
 
 {% block title %}Create Listing - Find Home{% endblock %}
 
@@ -82,6 +83,29 @@
                                 </div>
                             </div>
                             
+                            <fieldset class="mb-3">
+                                <legend class="h5">Room counts</legend>
+                                <p class="text-muted small">Renters can search by these counts. Enter 0 for none or leave a count blank if unknown.</p>
+                                <div class="row">
+                                    <div class="col-6 col-md-3 mb-2">
+                                        {{ form.bedrooms.label_tag }} {{ form.bedrooms }}
+                                        {{ form.bedrooms.errors }}
+                                    </div>
+                                    <div class="col-6 col-md-3 mb-2">
+                                        {{ form.dining_rooms.label_tag }} {{ form.dining_rooms }}
+                                        {{ form.dining_rooms.errors }}
+                                    </div>
+                                    <div class="col-6 col-md-3 mb-2">
+                                        {{ form.balconies.label_tag }} {{ form.balconies }}
+                                        {{ form.balconies.errors }}
+                                    </div>
+                                    <div class="col-6 col-md-3 mb-2">
+                                        {{ form.bathrooms.label_tag }} {{ form.bathrooms }}
+                                        {{ form.bathrooms.errors }}
+                                    </div>
+                                </div>
+                            </fieldset>
+
                             <div class="mb-4">
                                 <label class="form-label">Property Images</label>
                                 <input type="file" class="form-control" name="images" multiple accept="image/*" required>
@@ -99,12 +123,8 @@
     </div>
 </section>
 
-<script>
-    document.addEventListener('DOMContentLoaded', function() {
-        const inputs = document.querySelectorAll('input[type="text"], input[type="email"], input[type="number"], textarea, select');
-        inputs.forEach(input => {
-            input.classList.add('form-control');
-        });
-    });
-</script>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/listing-create.js' %}"></script>
 {% endblock %}

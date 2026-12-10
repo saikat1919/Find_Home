@@ -1,0 +1,12 @@
+{% if chats %}
+    <section class="mb-4" aria-labelledby="new-messages">
+        <h2 class="h5" id="new-messages">New messages</h2>
+        {% include 'inbox/chats.html' %}
+    </section>
+{% endif %}
+{% if notices %}
+    <section class="mb-4" aria-labelledby="new-notifications">
+        <h2 class="h5" id="new-notifications">New notifications</h2>
+        {% include 'inbox/notice_rows.html' %}
+    </section>
+{% endif %}

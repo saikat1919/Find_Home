@@ -1,16 +1,12 @@
 function getCookie(name) {
-    let cookieValue = null;
-    if (document.cookie && document.cookie !== '') {
-        const cookies = document.cookie.split(';');
-        for (let i = 0; i < cookies.length; i++) {
-            const cookie = cookies[i].trim();
-            if (cookie.substring(0, name.length + 1) === (name + '=')) {
-                cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
-                break;
-            }
+    const prefix = name + '=';
+    for (const entry of document.cookie.split(';')) {
+        const cookie = entry.trim();
+        if (cookie.startsWith(prefix)) {
+            return decodeURIComponent(cookie.slice(prefix.length));
         }
     }
-    return cookieValue;
+    return null;
 }
 const csrftoken = getCookie('csrftoken');
 
@@ -22,63 +18,69 @@ $.ajaxSetup({
     }
 });
 
-$('[data-save-url]').on('click', function() {
-    const btn = $(this);
-    const originalHtml = btn.html();
+async function toggleSavedListing() {
+    const button = $(this);
+    const originalHtml = button.html();
 
-    btn.html('<i class="fas fa-spinner fa-spin"></i> Saving...');
-    btn.prop('disabled', true);
+    button.html('<i class="fas fa-spinner fa-spin"></i> Saving...');
+    button.prop('disabled', true);
 
-    $.post(this.dataset.saveUrl)
-    .done(function(data) {
+    try {
+        const data = await $.post(this.dataset.saveUrl);
         if (data.saved) {
-            btn.html('<i class="fas fa-heart"></i> Saved');
-            btn.removeClass('btn-outline-danger').addClass('btn-danger');
+            button.html('<i class="fas fa-heart"></i> Saved');
+            button.removeClass('btn-outline-danger').addClass('btn-danger');
         } else {
-            btn.html('<i class="far fa-heart"></i> Save');
-            btn.removeClass('btn-danger').addClass('btn-outline-danger');
+            button.html('<i class="far fa-heart"></i> Save');
+            button.removeClass('btn-danger').addClass('btn-outline-danger');
         }
-    })
-    .fail(function() {
-        btn.html(originalHtml);
+    } catch {
+        button.html(originalHtml);
         alert('Failed to save listing. Please try again.');
-    })
-    .always(function() {
-        btn.prop('disabled', false);
-    });
-});
+    } finally {
+        button.prop('disabled', false);
+    }
+}
 
-$('[data-interest-url]').on('click', function() {
-    const btn = $(this);
-    const originalText = btn.text();
+function showInterestConfirmation(button, message) {
+    if (window.innerWidth > 576) {
+        alert(message);
+        return;
+    }
 
-    btn.html('<i class="fas fa-spinner fa-spin"></i> Processing...');
-    btn.prop('disabled', true);
+    const container = button.parent();
+    const notice = $('<div class="alert alert-success mt-2 mb-0 py-2 px-3 small"></div>');
+    container.append(notice.text(message));
+    setTimeout(() => container.find('.alert').fadeOut(), 3000);
+}
 
-    $.post(this.dataset.interestUrl)
-    .done(function(data) {
+async function showInterest() {
+    const button = $(this);
+    const originalText = button.text();
+    button.html('<i class="fas fa-spinner fa-spin"></i> Processing...');
+    button.prop('disabled', true);
+
+    let errorMessage;
+    try {
+        const data = await $.post(this.dataset.interestUrl);
         if (data.success) {
-            if (window.innerWidth <= 576) {
-                btn.parent().append('<div class="alert alert-success mt-2 mb-0 py-2 px-3 small">' + data.message + '</div>');
-                setTimeout(() => {
-                    btn.parent().find('.alert').fadeOut();
-                }, 3000);
-            } else {
-                alert(data.message);
-            }
-            btn.html('<i class="fas fa-check"></i> Interest Shown').removeClass('btn-primary').addClass('btn-success');
-        } else {
-            alert(data.message);
-            btn.text(originalText).prop('disabled', false);
+            showInterestConfirmation(button, data.message);
+            button.html('<i class="fas fa-check"></i> Interest Shown');
+            button.removeClass('btn-primary').addClass('btn-success');
+            return;
         }
-    })
-    .fail(function() {
-        btn.text(originalText).prop('disabled', false);
-        alert('Failed to show interest. Please try again.');
-    });
-});
+        errorMessage = data.message;
+    } catch {
+        errorMessage = 'Failed to show interest. Please try again.';
+    }
+    button.text(originalText).prop('disabled', false);
+    alert(errorMessage);
+}
 
-$(document).ready(function() {
+$('[data-save-url]').on('click', toggleSavedListing);
+$('[data-interest-url]').on('click', showInterest);
+
+function setupNavigation() {
     $('.navbar-nav .nav-link').on('click', function() {
         if (window.innerWidth <= 992) {
             $('.navbar-collapse').collapse('hide');
@@ -100,14 +102,12 @@ $(document).ready(function() {
 
     $('a[href^="#"]').on('click', function(e) {
         e.preventDefault();
-        const target = $(this.getAttribute('href'));
-        if (target.length) {
-            $('html, body').animate({
-                scrollTop: target.offset().top - 70
-            }, 600);
-        }
+        const target = document.getElementById(this.hash.slice(1));
+        if (target) $('html, body').animate({scrollTop: $(target).offset().top - 70}, 600);
     });
-});
+}
+
+$(setupNavigation);
 
 $(window).on('orientationchange resize', function() {
     if (window.innerWidth > 992) {

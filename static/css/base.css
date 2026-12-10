@@ -1,7 +1,16 @@
 body {
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+    min-height: 100dvh;
+    margin: 0;
     font-size: 16px;
     line-height: 1.6;
     overflow-x: hidden;
+}
+
+main {
+    flex-grow: 1;
 }
 
 .navbar-brand {

@@ -11,7 +11,11 @@ class ChatMessage(models.Model):
     message = models.TextField()
     timestamp = models.DateTimeField(auto_now_add=True)
     is_read = models.BooleanField(default=False)
+    client_id = models.UUIDField(null=True, editable=False)
 
     class Meta:
         db_table = "home_chatmessage"
         ordering = ['timestamp']
+        constraints = [
+            models.UniqueConstraint(fields=['sender', 'client_id'], name='chat_sender_client_id_unique'),
+        ]

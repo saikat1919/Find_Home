@@ -1,4 +1,4 @@
-(() => {
+function setupRentalChat() {
     const chat = document.querySelector('.rental-chat');
     if (!chat) return;
 
@@ -10,8 +10,29 @@
     const status = form.querySelector('.chat-status');
     const reset = chat.querySelector('.new-chat');
     const welcome = thread.querySelector('.chat-welcome');
-    let pending;
-    let submittedQuestion = null;
+    let pendingTurn = null;
+    let submittedQuestion = '';
+
+    function setWaiting(waiting) {
+        input.readOnly = waiting;
+        send.disabled = waiting;
+        status.textContent = waiting ? 'Finding a reply…' : '';
+        if (reset) reset.disabled = waiting;
+        if (welcome) welcome.hidden = waiting;
+    }
+
+    function showUserMessage(text) {
+        const turn = document.createElement('div');
+        turn.className = 'chat-turn chat-turn--user';
+        const label = document.createElement('strong');
+        label.textContent = 'You';
+        const message = document.createElement('p');
+        message.textContent = text;
+        turn.append(label, message);
+        thread.append(turn);
+        thread.scrollTop = thread.scrollHeight;
+        return turn;
+    }
 
     if (prompts) {
         prompts.hidden = false;
@@ -30,15 +51,10 @@
 
     input.addEventListener('input', () => input.setCustomValidity(''));
     input.addEventListener('keydown', (event) => {
-        if (event.key === 'Enter' && !event.shiftKey && !event.isComposing &&
-            window.matchMedia('(pointer: fine)').matches) {
-            event.preventDefault();
-            if (!send.disabled) form.requestSubmit();
-        }
-    });
-
-    form.addEventListener('formdata', (event) => {
-        if (submittedQuestion !== null) event.formData.set(input.name, submittedQuestion);
+        if (event.key !== 'Enter' || event.shiftKey || event.isComposing) return;
+        if (!window.matchMedia('(pointer: fine)').matches) return;
+        event.preventDefault();
+        if (!send.disabled) form.requestSubmit();
     });
 
     form.addEventListener('submit', (event) => {
@@ -53,32 +69,23 @@
             return;
         }
         submittedQuestion = input.value;
-        input.readOnly = true;
         input.value = '';
-        send.disabled = true;
-        status.textContent = 'Finding a reply…';
-        if (reset) reset.disabled = true;
-        if (welcome) welcome.hidden = true;
-        pending = document.createElement('div');
-        pending.className = 'chat-turn chat-turn--user';
-        const label = document.createElement('strong');
-        label.textContent = 'You';
-        const message = document.createElement('p');
-        message.textContent = submittedQuestion.trim();
-        pending.append(label, message);
-        thread.append(pending);
-        thread.scrollTop = thread.scrollHeight;
+        setWaiting(true);
+        pendingTurn = showUserMessage(submittedQuestion.trim());
+    });
+
+    form.addEventListener('formdata', (event) => {
+        if (submittedQuestion) event.formData.set(input.name, submittedQuestion);
     });
 
     window.addEventListener('pageshow', (event) => {
         if (!event.persisted || !send.disabled) return;
-        input.value = submittedQuestion ?? '';
-        submittedQuestion = null;
-        input.readOnly = false;
-        send.disabled = false;
-        status.textContent = '';
-        if (reset) reset.disabled = false;
-        if (welcome) welcome.hidden = false;
-        pending?.remove();
+        input.value = submittedQuestion;
+        submittedQuestion = '';
+        setWaiting(false);
+        if (pendingTurn) pendingTurn.remove();
+        pendingTurn = null;
     });
-})();
+}
+
+setupRentalChat();

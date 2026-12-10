@@ -1,0 +1,13 @@
+<div class="list-group">
+    {% for notice in notices %}
+        <button type="submit" form="notice-actions" formaction="{% url 'open_notification' notice.kind notice.item.pk %}" class="list-group-item list-group-item-action">
+            <strong>{{ notice.actor.get_full_name|default:notice.actor.username }}</strong>
+            {{ notice.action }} <strong>{{ notice.item.listing.title }}</strong>
+            {% if not notice.item.is_read %}<span class="badge rounded-pill bg-primary">Unread</span>{% endif %}
+            {% if notice.kind == 'comment' %}<span class="d-block">{{ notice.item.content|truncatechars:100 }}</span>{% endif %}
+            <small class="text-muted d-block">{{ notice.item.created_at|date:"M d, Y H:i" }}</small>
+        </button>
+    {% empty %}
+        <p class="text-muted">No notifications in the last 20 days.</p>
+    {% endfor %}
+</div>

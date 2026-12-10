@@ -7,7 +7,7 @@
     <title>{% block title %}Find Home - Student & Family Rental Platform{% endblock %}</title>
     <link href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.1.3/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
-    <link rel="stylesheet" href="{% static 'css/base.css' %}">
+    <link rel="stylesheet" href="{% static 'css/base.css' %}?v=2">
     {% block extra_css %}{% endblock %}
 </head>
 <body>
@@ -34,6 +34,14 @@
                     {% if user.is_authenticated and user.userprofile.user_type == 'owner' %}
                     <li class="nav-item">
                         <a class="nav-link" href="{% url 'create_listing' %}">Post Advertisement</a>
+                    </li>
+                    {% endif %}
+                    {% if has_inbox %}
+                    <li class="nav-item">
+                        <a class="nav-link" href="{% url 'chats' %}">Chats <span id="chat-count" class="badge rounded-pill bg-primary" {% if not unread_chats %}hidden{% endif %}>{{ unread_chats }}</span></a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="{% url 'notifications' %}">Notifications <span id="notice-count" class="badge rounded-pill bg-primary" {% if not unread_notifications %}hidden{% endif %}>{{ unread_notifications }}</span></a>
                     </li>
                     {% endif %}
                 </ul>
@@ -114,6 +122,9 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.6.0/jquery.min.js"></script>
     
     <script src="{% static 'js/base.js' %}"></script>
+    {% if has_inbox %}
+    <script src="{% static 'js/inbox.js' %}" data-url="{% url 'inbox_activity' %}"></script>
+    {% endif %}
     
     {% block extra_js %}
     {% endblock %}

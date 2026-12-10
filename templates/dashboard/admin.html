@@ -203,9 +203,9 @@
                                                         <form method="post" action="{% url 'toggle_user_status' user.pk %}" class="d-inline">
                                                             {% csrf_token %}
                                                             {% if user.is_active %}
-                                                                <button type="submit" class="btn btn-sm btn-warning">Deactivate</button>
+                                                                <button type="submit" name="action" value="deactivate" class="btn btn-sm btn-warning">Deactivate</button>
                                                             {% else %}
-                                                                <button type="submit" class="btn btn-sm btn-success">Activate</button>
+                                                                <button type="submit" name="action" value="activate" class="btn btn-sm btn-success">Activate</button>
                                                             {% endif %}
                                                         </form>
                                                     </div>

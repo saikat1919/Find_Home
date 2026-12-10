@@ -10,6 +10,7 @@ from django.views.decorators.http import require_POST
 from accounts.models import UserProfile
 from .forms import CommentForm, HouseListingForm, ReportForm, RoomCountsForm, SearchForm
 from .models import Comment, HouseImage, HouseListing, Interest, Report, SavedListing
+from .recommendations import similar_homes
 
 
 def home(request):
@@ -40,10 +41,8 @@ def home(request):
             listings = listings.filter(rent__lte=max_rent)
 
     paginator = Paginator(listings, 12)
-    page = request.GET.get('page')
-    listings = paginator.get_page(page)
-
-    return render(request, 'home.html', {'form': form, 'listings': listings})
+    page = paginator.get_page(request.GET.get('page'))
+    return render(request, 'home.html', {'form': form, 'listings': page})
 
 
 @login_required
@@ -77,31 +76,41 @@ def create_listing(request):
 def listing_detail(request, pk):
     """Detailed view of a house listing"""
     listing = get_object_or_404(HouseListing, pk=pk)
-    can_edit_rooms = (request.user.pk == listing.owner_id and
-                      UserProfile.objects.filter(user=request.user, user_type='owner').exists())
-    room_form = RoomCountsForm(instance=listing) if can_edit_rooms else None
+    can_edit_rooms = (
+        request.user.pk == listing.owner_id
+        and UserProfile.objects.filter(user=request.user, user_type='owner').exists()
+    )
+    room_form = None
     if request.method == 'POST':
         if not can_edit_rooms:
             raise PermissionDenied
         room_form = RoomCountsForm(request.POST, instance=listing)
         if room_form.is_valid():
-            listing.save(update_fields=[*RoomCountsForm.Meta.fields, 'updated_at'])
+            listing.save(update_fields=RoomCountsForm.Meta.fields + ['updated_at'])
             messages.success(request, 'Room counts updated.')
             return redirect(listing)
-    comments = listing.comments.filter(parent=None)
+    elif can_edit_rooms:
+        room_form = RoomCountsForm(instance=listing)
 
+    return render_listing_detail(request, listing, room_form)
+
+
+def render_listing_detail(request, listing, room_form):
     is_saved = False
     if request.user.is_authenticated:
         is_saved = SavedListing.objects.filter(user=request.user, listing=listing).exists()
 
     context = {
         'listing': listing,
-        'comments': comments,
+        'comments': listing.comments.filter(parent=None),
         'room_form': room_form,
         'is_saved': is_saved,
         'comment_form': CommentForm(),
         'report_form': ReportForm(),
     }
+    profile = getattr(request.user, 'userprofile', None)
+    if profile and profile.user_type == 'renter':
+        context['similar_homes'] = similar_homes(listing)
 
     return render(request, 'listings/detail.html', context)
 
@@ -115,9 +124,7 @@ def save_listing(request, pk):
 
     if not created:
         saved.delete()
-        return JsonResponse({'saved': False})
-
-    return JsonResponse({'saved': True})
+    return JsonResponse({'saved': created})
 
 
 @login_required
@@ -130,7 +137,7 @@ def show_interest(request, pk):
     if profile.user_type != 'renter':
         return JsonResponse({'error': 'Only renters can show interest'})
 
-    interest, created = Interest.objects.get_or_create(
+    _, created = Interest.objects.get_or_create(
         renter=request.user,
         listing=listing,
         defaults={'message': f'{request.user.get_full_name()} is interested in visiting your property.'}
@@ -138,8 +145,7 @@ def show_interest(request, pk):
 
     if created:
         return JsonResponse({'success': True, 'message': 'Interest shown successfully!'})
-    else:
-        return JsonResponse({'success': False, 'message': 'You have already shown interest in this property.'})
+    return JsonResponse({'success': False, 'message': 'You have already shown interest in this property.'})
 
 
 @login_required
@@ -149,19 +155,18 @@ def add_comment(request, pk):
     listing = get_object_or_404(HouseListing, pk=pk)
     form = CommentForm(request.POST)
 
-    if form.is_valid():
-        comment = form.save(commit=False)
-        comment.listing = listing
-        comment.author = request.user
+    if not form.is_valid():
+        return JsonResponse({'success': False})
 
-        parent_id = request.POST.get('parent_id')
-        if parent_id:
-            comment.parent = get_object_or_404(Comment, pk=parent_id)
+    comment = form.save(commit=False)
+    comment.listing = listing
+    comment.author = request.user
+    parent_id = request.POST.get('parent_id')
+    if parent_id:
+        comment.parent = get_object_or_404(Comment, pk=parent_id, listing=listing)
 
-        comment.save()
-        return JsonResponse({'success': True})
-
-    return JsonResponse({'success': False})
+    comment.save()
+    return JsonResponse({'success': True})
 
 
 @login_required
@@ -208,13 +213,13 @@ def admin_resolve_report(request, pk):
     report = get_object_or_404(Report, pk=pk)
 
     if request.method == 'POST':
-        action = request.POST.get('action')
+        action = request.POST.get('action', 'dismiss')
         if action == 'remove':
             report.listing.delete()
             messages.success(request, 'False advertisement removed.')
         elif action == 'dismiss':
             report.is_resolved = True
-            report.save()
-            messages.success(request, 'Report dismissed.')
+            report.save(update_fields=['is_resolved'])
+            messages.success(request, 'Report marked as resolved.')
 
     return redirect('dashboard')

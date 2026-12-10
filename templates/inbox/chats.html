@@ -1,0 +1,13 @@
+<div class="list-group">
+    {% for chat in chats %}
+        <a class="list-group-item list-group-item-action" href="{{ chat.url }}">
+            <strong>{{ chat.partner.get_full_name|default:chat.partner.username }}</strong>
+            {% if chat.unread %}<span class="badge rounded-pill bg-primary">{{ chat.unread }} unread</span>{% endif %}
+            <span class="d-block">{{ chat.message.listing.title }}</span>
+            <span class="text-muted">{{ chat.message.message|truncatechars:100 }}</span>
+            <small class="d-block text-muted">{{ chat.message.timestamp|date:"M d, Y H:i" }}</small>
+        </a>
+    {% empty %}
+        <p class="text-muted">No conversations yet.</p>
+    {% endfor %}
+</div>

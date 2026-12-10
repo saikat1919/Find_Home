@@ -34,34 +34,28 @@
                     
                     <div class="card-body p-0">
                         <div class="chat-container" id="chatContainer">
-                            {% for message in messages %}
-                                <div class="message {% if message.sender == user %}sent{% else %}received{% endif %}">
-                                    <div class="message-content">
-                                        {{ message.message|linebreaks }}
-                                    </div>
-                                    <small class="text-muted d-block mt-1">
-                                        {{ message.timestamp|date:"M d, H:i" }}
-                                    </small>
-                                </div>
-                            {% empty %}
-                                <div class="text-center text-muted py-4">
+                            {% include 'chat/messages.html' %}
+                            {% if not chat_messages %}
+                                <div id="emptyChat" class="text-center text-muted py-4">
                                     <i class="fas fa-comments fa-2x mb-2"></i>
                                     <p>No messages yet. Start the conversation!</p>
                                 </div>
-                            {% endfor %}
+                            {% endif %}
                         </div>
                         
                         <div class="p-3 border-top">
                             <form id="messageForm" class="d-flex" method="post" action="{% url 'send_message' listing.pk %}">
                                 {% csrf_token %}
                                 <input type="hidden" name="receiver_id" value="{{ other_user.id }}">
+                                <input type="hidden" name="client_id" value="{{ client_id }}">
                                 <div class="flex-grow-1 me-2">
                                     <input type="text" class="form-control" name="message" placeholder="Type your message..." required>
                                 </div>
-                                <button type="submit" class="btn btn-primary">
+                                <button type="submit" class="btn btn-primary" aria-label="Send message">
                                     <i class="fas fa-paper-plane"></i>
                                 </button>
                             </form>
+                            <small id="chatStatus" role="status"></small>
                         </div>
                     </div>
                 </div>
@@ -72,5 +66,5 @@
 {% endblock %}
 
 {% block extra_js %}
-<script src="{% static 'js/chat.js' %}"></script>
+<script src="{% static 'js/chat.js' %}?v=2"></script>
 {% endblock %}

@@ -1,0 +1,6 @@
+{% for message in chat_messages %}
+    <div class="message {% if message.sender_id == user.pk %}sent{% else %}received{% endif %}" data-message-id="{{ message.pk }}">
+        <div class="message-content">{{ message.message|linebreaks }}</div>
+        <small class="text-muted d-block mt-1">{{ message.timestamp|date:"M d, H:i" }}</small>
+    </div>
+{% endfor %}

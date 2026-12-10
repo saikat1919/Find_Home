@@ -19,36 +19,7 @@
             </div>
         </div>
         
-        {% if new_interests %}
-            <div class="row mb-4">
-                <div class="col-12">
-                    <div class="card border-warning">
-                        <div class="card-header bg-warning text-dark">
-                            <h5 class="mb-0">
-                                <i class="fas fa-bell"></i> New Interest Notifications ({{ new_interests.count }})
-                            </h5>
-                        </div>
-                        <div class="card-body">
-                            {% for interest in new_interests %}
-                                <div class="interest-notification">
-                                    <strong>{{ interest.renter.get_full_name|default:interest.renter.username }}</strong> 
-                                    is interested in <strong>{{ interest.listing.title }}</strong>
-                                    <small class="text-muted d-block">{{ interest.created_at|date:"M d, Y H:i" }}</small>
-                                    <div class="mt-2">
-                                        <a href="{% url 'chat_view' interest.listing.pk %}?renter_id={{ interest.renter.id }}" class="btn btn-sm btn-primary">
-                                            <i class="fas fa-comments"></i> Chat
-                                        </a>
-                                        <a href="{% url 'listing_detail' interest.listing.pk %}" class="btn btn-sm btn-outline-primary">
-                                            View Listing
-                                        </a>
-                                    </div>
-                                </div>
-                            {% endfor %}
-                        </div>
-                    </div>
-                </div>
-            </div>
-        {% endif %}
+        {% include 'inbox/dashboard_panel.html' %}
         
         <div class="row">
             <div class="col-12">

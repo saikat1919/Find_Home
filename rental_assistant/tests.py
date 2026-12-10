@@ -14,11 +14,15 @@ from .llm import RENTAL_REDIRECT
 def provider_reply(content=None, tool=None, args=None):
     message = {'role': 'assistant', 'content': content}
     if tool:
-        message['tool_calls'] = [{'id': 'call-test', 'type': 'function', 'function': {
-            'name': tool, 'arguments': json.dumps(args),
-        }}]
+        message['tool_calls'] = [{
+            'id': 'call-test',
+            'type': 'function',
+            'function': {'name': tool, 'arguments': json.dumps(args)},
+        }]
     choice = {'message': message, 'finish_reason': 'tool_calls' if tool else 'stop'}
-    return Mock(**{'json.return_value': {'choices': [choice]}})
+    response = Mock(status_code=200)
+    response.json.return_value = {'choices': [choice]}
+    return response
 
 
 @override_settings(STORAGES={
@@ -48,25 +52,32 @@ class RentalAssistantTests(TestCase):
     def ask(self, question):
         return self.client.post(self.url, {'question': question}, follow=True)
 
+    def ask_search(self, post, question, filters, summary):
+        post.reset_mock()
+        post.side_effect = [
+            provider_reply(tool='search_listings', args=filters),
+            provider_reply(summary),
+            provider_reply('ALLOW'),
+        ]
+        response = self.ask(question)
+        self.assertEqual(post.call_count, 3)
+        return response
+
     @patch('rental_assistant.llm.requests.post')
     def test_unrelated_turn_preserves_filters_and_is_excluded_from_next_prompt(self, post):
         self.client.force_login(self.renter)
-        post.side_effect = [
-            provider_reply(tool='search_listings', args={'area': 'Uttara'}),
-            provider_reply('Here are homes in Uttara.'), provider_reply('ALLOW'),
-            provider_reply(tool='out_of_scope', args={}),
-            provider_reply(tool='search_listings', args={'area': 'Uttara', 'types': ['family']}),
-            provider_reply('These are the family homes in Uttara.'), provider_reply('ALLOW'),
-        ]
-        self.ask('Find homes in Uttara.')
+        self.ask_search(post, 'Find homes in Uttara.', {'area': 'Uttara'}, 'Here are homes in Uttara.')
+        post.side_effect = [provider_reply(tool='out_of_scope', args={})]
         question = 'Give me python code to print the sum of 1 to 100'
         refused = self.ask(question)
         self.assertContains(refused, RENTAL_REDIRECT)
         self.assertNotContains(refused, 'id="matching-homes"')
         self.assertEqual(self.client.session['rental_search']['criteria'], {'area': 'Uttara'})
-        response = self.ask('Just the family ones')
+        response = self.ask_search(post, 'Just the family ones', {'area': 'Uttara', 'types': ['family']},
+                                   'These are the family homes in Uttara.')
         self.assertContains(response, 'These are the family homes in Uttara.')
-        followup = post.call_args_list[4].kwargs['json']['messages']
+        lookup, _, _ = post.call_args_list
+        followup = lookup.kwargs['json']['messages']
         self.assertNotIn(question, [entry['content'] for entry in followup])
 
     @patch('rental_assistant.llm.requests.post')
@@ -115,24 +126,19 @@ class RentalAssistantTests(TestCase):
         ):
             with self.subTest(question=broad_request):
                 self.client.post(self.url, {'reset': '1'})
-                post.reset_mock()
-                post.side_effect = [
-                    provider_reply(tool='search_listings', args={'bedrooms': 3, 'bathrooms': 2}),
-                    provider_reply('Matches with known room counts.'), provider_reply('ALLOW'),
-                    provider_reply(tool='search_listings', args={'area': 'Uttara'}),
-                    provider_reply('Here are the available Uttara homes.'), provider_reply('ALLOW'),
-                    provider_reply(tool='search_listings', args={'area': 'Uttara', 'max_rent': 25000}),
-                    provider_reply('Here are the homes within budget.'), provider_reply('ALLOW'),
-                ]
-                first = self.ask('3 bedrooms and 2 bathrooms')
+                first = self.ask_search(post, '3 bedrooms and 2 bathrooms', {'bedrooms': 3, 'bathrooms': 2},
+                                        'Matches with known room counts.')
                 self.assertNotIn(unknown, first.context['page'])
-                broad = self.ask(broad_request)
+                broad = self.ask_search(post, broad_request, {'area': 'Uttara'}, 'Here are the available Uttara homes.')
                 self.assertIn(unknown, broad.context['page'])
-                prompt = post.call_args_list[3].kwargs['json']['messages']
+                lookup, _, _ = post.call_args_list
+                prompt = lookup.kwargs['json']['messages']
                 self.assertEqual([m['role'] for m in prompt], ['system', 'user'])
                 self.assertEqual(json.loads(prompt[-1]['content'])['current_filters'], {})
-                self.ask('Show all the homes in that area under 25k')
-                prompt = post.call_args_list[6].kwargs['json']['messages']
+                self.ask_search(post, 'Show all the homes in that area under 25k',
+                                {'area': 'Uttara', 'max_rent': 25000}, 'Here are the homes within budget.')
+                lookup, _, _ = post.call_args_list
+                prompt = lookup.kwargs['json']['messages']
                 self.assertEqual(json.loads(prompt[-1]['content'])['current_filters'], {'area': 'Uttara'})
                 self.assertIn(broad_request, [m['content'] for m in prompt])
                 self.assertNotIn('3 bedrooms and 2 bathrooms', [m['content'] for m in prompt])
@@ -141,15 +147,10 @@ class RentalAssistantTests(TestCase):
     def test_minimums_and_followups(self, post):
         rooms = dict(types=['family'], bedrooms=3, dining_rooms=1, balconies=1, bathrooms=2)
         budget = dict(rooms, area='Uttara', min_rent=20000, max_rent=25000)
-        post.side_effect = [
-            provider_reply(tool='search_listings', args=rooms), provider_reply('Three homes fit.'), provider_reply('ALLOW'),
-            provider_reply(tool='search_listings', args=budget), provider_reply('Two homes fit.'), provider_reply('ALLOW'),
-            provider_reply(tool='search_listings', args=dict(budget, max_strict=True)),
-            provider_reply('Park Flat is within your budget.'), provider_reply('ALLOW'),
-        ]
         self.client.force_login(self.renter)
-        response = self.ask('Find me a family home which has minimum these requirements: '
-                            '3 bedrooms, 1 dine-in room, 1 balcony, 2 bathrooms')
+        question = ('Find me a family home which has minimum these requirements: '
+                    '3 bedrooms, 1 dine-in room, 1 balcony, 2 bathrooms')
+        response = self.ask_search(post, question, rooms, 'Three homes fit.')
         self.assertEqual(response.context['page'].paginator.count, 3)
         lookup, summary, review = post.call_args_list
         for request in (lookup, summary, review):
@@ -158,17 +159,19 @@ class RentalAssistantTests(TestCase):
             self.assertEqual(request.kwargs['json']['model'], 'openai/gpt-oss-20b')
         self.assertEqual(lookup.kwargs['json']['tool_choice'], 'required')
         self.assertEqual(summary.kwargs['json']['tool_choice'], 'none')
-        response = self.ask('In Uttara between BDT 20,000 and 25k')
-        followup = post.call_args_list[3].kwargs['json']['messages']
+        response = self.ask_search(post, 'In Uttara between BDT 20,000 and 25k', budget, 'Two homes fit.')
+        lookup, _, _ = post.call_args_list
+        followup = lookup.kwargs['json']['messages']
         self.assertEqual(json.loads(followup[-1]['content'])['current_filters'], rooms)
         self.assertIn('Three homes fit.', [m['content'] for m in followup])
         self.assertEqual(response.context['page'].paginator.count, 2)
-        response = self.ask('Under 25k')
+        response = self.ask_search(post, 'Under 25k', dict(budget, max_strict=True), 'Park Flat is within your budget.')
         self.assertEqual(list(response.context['page']), [self.home])
         self.assertContains(response, self.home.description)
         self.assertContains(response, self.home.get_absolute_url())
         self.assertContains(response, 'Park Flat is within your budget.')
-        tool_result = post.call_args_list[-2].kwargs['json']['messages'][-1]
+        _, summary, _ = post.call_args_list
+        tool_result = summary.kwargs['json']['messages'][-1]
         self.assertEqual(tool_result['role'], 'tool')
         self.assertEqual(tool_result['tool_call_id'], 'call-test')
         facts = json.loads(tool_result['content'])
@@ -190,32 +193,34 @@ class RentalAssistantTests(TestCase):
         self.client.force_login(self.owner)
         self.assertEqual(self.client.post(self.url, {'question': 'all homes'}).status_code, 403)
         post.assert_not_called()
-        post.side_effect = [
-            provider_reply(tool='search_listings', args={'area': 'Nowhere', 'types': ['family']}),
-            provider_reply('No matching homes.'), provider_reply('ALLOW'),
-            provider_reply(tool='clarify', args={'question': 'Which area do you prefer?'}), provider_reply('ALLOW'),
-        ]
         self.client.force_login(self.renter)
-        self.assertEqual(self.ask('Family homes in Nowhere').context['page'].paginator.count, 0)
+        response = self.ask_search(post, 'Family homes in Nowhere', {'area': 'Nowhere', 'types': ['family']},
+                                   'No matching homes.')
+        self.assertEqual(response.context['page'].paginator.count, 0)
+        post.side_effect = [
+            provider_reply(tool='clarify', args={'question': 'Which area do you prefer?'}),
+            provider_reply('ALLOW'),
+        ]
         self.assertContains(self.ask('hello'), 'Which area do you prefer?')
 
     @patch('rental_assistant.llm.requests.post')
     def test_provider_failures_preserve_search(self, post):
         self.client.force_login(self.renter)
-        post.side_effect = [
-            provider_reply(tool='search_listings', args={'area': 'Uttara'}), provider_reply('Found homes.'), provider_reply('ALLOW'),
-            provider_reply(tool='search_listings', args={'status': 'booked'}),
-            provider_reply(tool='search_listings', args={'bedrooms': -1}),
-            provider_reply(tool='other_tool', args={}),
-            provider_reply(tool='search_listings', args={}), requests.Timeout(),
-        ]
-        self.ask('In Uttara')
+        self.ask_search(post, 'In Uttara', {'area': 'Uttara'}, 'Found homes.')
         state = self.client.session['rental_search']
-        for _ in range(4):
-            failed = self.ask('Try again')
-            self.assertTrue(failed.context['error'])
-            self.assertEqual(failed.context['draft'], 'Try again')
-            self.assertEqual(self.client.session['rental_search'], state)
+        failures = {
+            'unsupported filter': [provider_reply(tool='search_listings', args={'status': 'booked'})],
+            'negative room count': [provider_reply(tool='search_listings', args={'bedrooms': -1})],
+            'unknown tool': [provider_reply(tool='other_tool', args={})],
+            'summary timeout': [provider_reply(tool='search_listings', args={}), requests.Timeout()],
+        }
+        for reason, replies in failures.items():
+            with self.subTest(reason=reason):
+                post.side_effect = replies
+                failed = self.ask('Try again')
+                self.assertTrue(failed.context['error'])
+                self.assertEqual(failed.context['draft'], 'Try again')
+                self.assertEqual(self.client.session['rental_search'], state)
 
     @override_settings(GROQ_API_KEY='')
     @patch('rental_assistant.llm.requests.post')
@@ -230,12 +235,9 @@ class RentalAssistantTests(TestCase):
         for index in range(10):
             HouseListing.objects.create(owner=self.owner, area='Banani', rent=12000 + index,
                                         title=f'Flat {index}', house_type='family')
-        post.side_effect = [
-            provider_reply(tool='search_listings', args={'area': 'Banani'}),
-            provider_reply('Here are the lowest-priced matches.'), provider_reply('ALLOW'),
-        ]
-        self.ask('Show homes in Banani')
-        facts = json.loads(post.call_args_list[-2].kwargs['json']['messages'][-1]['content'])
+        self.ask_search(post, 'Show homes in Banani', {'area': 'Banani'}, 'Here are the lowest-priced matches.')
+        _, summary, _ = post.call_args_list
+        facts = json.loads(summary.kwargs['json']['messages'][-1]['content'])
         self.assertEqual(facts['total_matches'], 10)
         self.assertEqual([item['title'] for item in facts['listings']],
                          [f'Flat {index}' for index in range(8)])

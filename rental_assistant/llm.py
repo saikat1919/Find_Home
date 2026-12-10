@@ -16,9 +16,12 @@ def function_tool(name, description, properties, required=()):
     return {
         'type': 'function',
         'function': {
-            'name': name, 'description': description,
+            'name': name,
+            'description': description,
             'parameters': {
-                'type': 'object', 'properties': properties, 'required': list(required),
+                'type': 'object',
+                'properties': properties,
+                'required': list(required),
                 'additionalProperties': False,
             },
         },
@@ -74,11 +77,10 @@ REVIEW_INSTRUCTIONS = (
 def rental_reply_allowed(question, reply, criteria):
     if re.search(r"^\s*(?:```|~~~|print\s*\(|from \w+ import |def \w+\()", reply, re.MULTILINE):
         return False
+    review_request = {'question': question, 'search_filters': criteria, 'proposed_reply': reply}
     review = complete([
         {'role': 'system', 'content': REVIEW_INSTRUCTIONS},
-        {'role': 'user', 'content': json.dumps({
-            'question': question, 'search_filters': criteria, 'proposed_reply': reply,
-        }, ensure_ascii=False)},
+        {'role': 'user', 'content': json.dumps(review_request, ensure_ascii=False)},
     ])
     verdict = review.get('content')
     return isinstance(verdict, str) and verdict.strip() == 'ALLOW'
@@ -86,26 +88,31 @@ def rental_reply_allowed(question, reply, criteria):
 
 def requests_fresh_inventory(question):
     """Keep old constraints out of explicit requests to browse the whole inventory."""
-    if re.search(r"\b(?:same|these|those|them|still|previous|earlier|before|my criteria|"
-                 r"my requirements|my budget|(?:this|that) (?:area|budget|range)|you (?:found|showed))\b",
-                 question, re.I):
-        return False
-    return bool(re.search(
+    earlier_search = (
+        r"\b(?:same|these|those|them|still|previous|earlier|before|my criteria|"
+        r"my requirements|my budget|(?:this|that) (?:area|budget|range)|you (?:found|showed))\b"
+    )
+    all_homes = (
         r"\b(?:all|every)\s+(?:the\s+)?(?:available\s+)?"
-        r"(?:(?:rental|family|bachelor)\s+)?(?:homes?|houses?|flats?|apartments?|listings?|properties)\b",
-        question, re.I))
+        r"(?:(?:rental|family|bachelor)\s+)?(?:homes?|houses?|flats?|apartments?|listings?|properties)\b"
+    )
+    if re.search(earlier_search, question, re.IGNORECASE):
+        return False
+    return bool(re.search(all_homes, question, re.IGNORECASE))
 
 
 def complete(messages, **options):
     if not settings.GROQ_API_KEY:
         raise AssistantError('The rental assistant is waiting for its Groq API key to be configured.')
+    payload = {'model': settings.GROQ_MODEL, 'messages': messages, 'max_completion_tokens': 2048}
+    payload.update(options)
     try:
         response = requests.post(
             'https://api.groq.com/openai/v1/chat/completions',
             headers={'Authorization': f'Bearer {settings.GROQ_API_KEY}'},
-            json={'model': settings.GROQ_MODEL, 'messages': messages,
-                  'max_completion_tokens': 2048, **options},
-            timeout=(4, 25), allow_redirects=False,
+            json=payload,
+            timeout=(4, 25),
+            allow_redirects=False,
         )
         if options.get('tool_choice') == 'required' and response.status_code == 400:
             error = response.json().get('error', {})
@@ -123,61 +130,96 @@ def complete(messages, **options):
         raise AssistantError('The rental assistant is temporarily unavailable. Please try again.') from exc
 
 
+def build_messages(question, criteria, history):
+    messages = [{'role': 'system', 'content': INSTRUCTIONS}]
+    for index in range(0, len(history) - 1, 2):
+        user_turn = history[index]
+        assistant_turn = history[index + 1]
+        if assistant_turn['content'] in (RENTAL_REDIRECT, RENTAL_REDIRECT_BN):
+            continue
+        messages.extend([user_turn, assistant_turn])
+
+    request = {'current_filters': criteria, 'question': question}
+    messages.append({'role': 'user', 'content': json.dumps(request, ensure_ascii=False)})
+    return messages
+
+
+def search_reply(messages, call, filters):
+    criteria = validate_filters(filters)
+    listings = search_listings(criteria)
+    first_page = Paginator(listings, PAGE_SIZE).page(1)
+    facts = listing_facts(first_page)
+
+    tool_result = {
+        'role': 'tool',
+        'tool_call_id': call['id'],
+        'name': 'search_listings',
+        'content': json.dumps(facts, ensure_ascii=False),
+    }
+    summary_messages = messages + [{'role': 'assistant', 'tool_calls': [call]}, tool_result]
+    summary = complete(summary_messages, tools=TOOLS, tool_choice='none')
+    reply = summary.get('content')
+    if not isinstance(reply, str) or not reply.strip():
+        raise AssistantError('The assistant could not summarize the search. Please try again.')
+    return {'reply': reply, 'criteria': criteria, 'snapshot': fingerprint(facts)}
+
+
+def get_tool_reply(messages, criteria):
+    plan = complete(messages, tools=TOOLS, tool_choice='required', parallel_tool_calls=False)
+    calls = plan.get('tool_calls')
+    if not calls:
+        return None
+
+    incomplete = 'The assistant returned an incomplete search. Please try again.'
+    if not isinstance(calls, list) or len(calls) != 1:
+        raise AssistantError(incomplete)
+    call = calls[0]
+    try:
+        call_id = call['id']
+        function = call['function']
+        name = function['name']
+        args = json.loads(function['arguments'])
+    except (KeyError, ValueError, TypeError) as exc:
+        raise AssistantError(incomplete) from exc
+    if not isinstance(args, dict) or not isinstance(call_id, str):
+        raise AssistantError(incomplete)
+
+    if name == 'search_listings':
+        return search_reply(messages, call, args)
+    if name == 'out_of_scope' and not args:
+        return None
+    if name == 'clarify':
+        reply = args.get('question')
+        if len(args) != 1 or not isinstance(reply, str) or not reply.strip():
+            raise AssistantError('The assistant could not clarify the request. Please try again.')
+        return {'reply': reply, 'clarifying': True, 'criteria': criteria}
+    raise AssistantError('The assistant requested an unsupported action. Please rephrase.')
+
+
 def answer_question(question, state):
     history = state.get('history', [])
-    fresh = requests_fresh_inventory(question)
-    start = state.get('search_start', 0)
-    active_history = [] if fresh else history[start:]
-    messages = [{'role': 'system', 'content': INSTRUCTIONS}]
-    for user_turn, assistant_turn in zip(active_history[::2], active_history[1::2]):
-        if assistant_turn['content'] not in (RENTAL_REDIRECT, RENTAL_REDIRECT_BN):
-            messages.extend([user_turn, assistant_turn])
-    messages.append({'role': 'user', 'content': json.dumps({
-        'current_filters': {} if fresh else state.get('criteria', {}), 'question': question,
-    }, ensure_ascii=False)})
-    plan = complete(messages, tools=TOOLS, tool_choice='required', parallel_tool_calls=False)
-    try:
-        if plan.get('tool_calls'):
-            call, = plan['tool_calls']
-            name = call['function']['name']
-            args = json.loads(call['function']['arguments'])
-            if not isinstance(args, dict) or not isinstance(call['id'], str):
-                raise TypeError
-        else:
-            name, args = 'out_of_scope', {}
-    except (KeyError, ValueError, TypeError) as exc:
-        raise AssistantError('The assistant returned an incomplete search. Please try again.') from exc
+    previous_criteria = state.get('criteria', {})
+    search_start = state.get('search_start', 0)
+    criteria = previous_criteria
+    if requests_fresh_inventory(question):
+        criteria = {}
+        search_start = len(history)
 
-    result = {'question': question}
-    if name == 'out_of_scope' and args == {}:
-        reply = None
-    elif name == 'clarify':
-        reply = args.get('question')
-        if set(args) != {'question'} or not isinstance(reply, str) or not reply.strip():
-            raise AssistantError('The assistant could not clarify the request. Please try again.')
-        result.update(clarifying=True, criteria={} if fresh else state.get('criteria', {}))
-    elif name == 'search_listings':
-        criteria = validate_filters(args)
-        page = Paginator(search_listings(criteria), PAGE_SIZE).page(1)
-        facts = listing_facts(page)
-        reply = complete([
-            *messages,
-            {'role': 'assistant', 'tool_calls': [call]},
-            {'role': 'tool', 'tool_call_id': call['id'], 'name': name,
-             'content': json.dumps(facts, ensure_ascii=False)},
-        ], tools=TOOLS, tool_choice='none').get('content')
-        if not isinstance(reply, str) or not reply.strip():
-            raise AssistantError('The assistant could not summarize the search. Please try again.')
-        result.update(criteria=criteria, snapshot=fingerprint(facts))
-    else:
-        raise AssistantError('The assistant requested an unsupported action. Please rephrase.')
+    messages = build_messages(question, criteria, history[search_start:])
+    result = get_tool_reply(messages, criteria)
+    if result is None or not rental_reply_allowed(question, result['reply'], result['criteria']):
+        redirect = RENTAL_REDIRECT
+        if re.search(r'[\u0980-\u09ff]', question):
+            redirect = RENTAL_REDIRECT_BN
+        result = {'reply': redirect, 'criteria': previous_criteria, 'clarifying': True}
+        search_start = state.get('search_start', 0)
 
-    if reply is None or not rental_reply_allowed(question, reply, result.get('criteria', {})):
-        reply = RENTAL_REDIRECT_BN if re.search(r'[\u0980-\u09ff]', question) else RENTAL_REDIRECT
-        result = {'question': question, 'criteria': state.get('criteria', {}), 'clarifying': True}
-        active_history = history[start:]
-    result['reply'] = reply.strip()[:2000]
-    result['history'] = [*history[-4:], {'role': 'user', 'content': question},
-                         {'role': 'assistant', 'content': result['reply']}]
-    result['search_start'] = len(history[-4:]) - len(active_history[-4:])
+    recent_history = history[-4:]
+    dropped_messages = len(history) - len(recent_history)
+    result['search_start'] = max(0, search_start - dropped_messages)
+    result['question'] = question
+    result['reply'] = result['reply'].strip()[:2000]
+    recent_history.append({'role': 'user', 'content': question})
+    recent_history.append({'role': 'assistant', 'content': result['reply']})
+    result['history'] = recent_history
     return result

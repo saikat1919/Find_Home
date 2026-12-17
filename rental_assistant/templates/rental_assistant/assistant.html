@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 {% load static %}
 {% block title %}Rental Assistant - Find Home{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="{% static 'css/assistant.css' %}">{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'rental_assistant/css/assistant.css' %}">{% endblock %}
 
 {% block content %}
 {% url 'rental_assistant' as chat_url %}
@@ -113,4 +113,4 @@
     </form>
 </section>
 {% endblock %}
-{% block extra_js %}<script src="{% static 'js/assistant.js' %}"></script>{% endblock %}
+{% block extra_js %}<script src="{% static 'rental_assistant/js/assistant.js' %}"></script>{% endblock %}

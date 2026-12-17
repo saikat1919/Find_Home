@@ -43,7 +43,7 @@ class RentalWorkflowTests(TestCase):
                     'last_name': 'Test', 'email': role + '@example.test',
                     'password1': password, 'password2': password,
                 }, follow=True)
-                self.assertTemplateUsed(response, f'dashboard/{role}.html')
+                self.assertTemplateUsed(response, f'listings/dashboard/{role}.html')
 
                 client.post(reverse('logout'))
                 self.assertEqual(client.get(reverse('dashboard')).status_code, 302)

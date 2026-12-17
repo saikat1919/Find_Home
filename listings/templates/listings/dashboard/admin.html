@@ -1,4 +1,9 @@
 {% extends 'base.html' %}
+{% load static %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'listings/css/dashboard.css' %}">
+{% endblock %}
 
 {% block title %}Admin Dashboard - Find Home{% endblock %}
 

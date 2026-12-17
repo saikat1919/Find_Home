@@ -1,4 +1,10 @@
 {% extends 'base.html' %}
+{% load static %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'listings/css/listings.css' %}">
+{% endblock %}
+
 {% block content %}
 <section class="hero-section">
     <div class="container text-center">
@@ -136,4 +142,8 @@
         {% endif %}
     </div>
 </section>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'listings/js/listing-actions.js' %}"></script>
 {% endblock %}

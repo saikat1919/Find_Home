@@ -63,4 +63,4 @@ def rental_assistant(request):
     context = chat_context(state, request.GET.get('page'))
     context['draft'] = draft
     context['error'] = error
-    return render(request, 'assistant.html', context)
+    return render(request, 'rental_assistant/assistant.html', context)

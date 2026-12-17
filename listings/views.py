@@ -42,7 +42,7 @@ def home(request):
 
     paginator = Paginator(listings, 12)
     page = paginator.get_page(request.GET.get('page'))
-    return render(request, 'home.html', {'form': form, 'listings': page})
+    return render(request, 'listings/home.html', {'form': form, 'listings': page})
 
 
 @login_required

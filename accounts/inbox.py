@@ -12,6 +12,13 @@ from chat.inbox import conversations
 from listings.notifications import notification_list, recent_notifications
 
 
+PANEL_TEMPLATES = {
+    'chats': 'chat/chats.html',
+    'notifications': 'accounts/inbox/notifications.html',
+    'dashboard': 'accounts/inbox/dashboard.html',
+}
+
+
 def has_inbox(user):
     profile = getattr(user, 'userprofile', None)
     return profile is not None and profile.user_type in ('owner', 'renter')
@@ -43,7 +50,8 @@ def inbox_page(request, panel):
         raise PermissionDenied
     context = panel_context(request.user, panel)
     context['panel'] = panel
-    return render(request, 'inbox/page.html', context)
+    context['panel_template'] = PANEL_TEMPLATES[panel]
+    return render(request, 'accounts/inbox/page.html', context)
 
 
 @login_required
@@ -53,8 +61,8 @@ def activity(request):
         raise PermissionDenied
     data = inbox_counts(request)
     panel = request.GET.get('panel')
-    if panel in ('dashboard', 'chats', 'notifications'):
-        data['html'] = render_to_string(f'inbox/{panel}.html', panel_context(request.user, panel))
+    if panel in PANEL_TEMPLATES:
+        data['html'] = render_to_string(PANEL_TEMPLATES[panel], panel_context(request.user, panel))
     return JsonResponse(data)
 
 

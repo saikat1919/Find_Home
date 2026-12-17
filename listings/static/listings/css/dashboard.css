@@ -1,0 +1,24 @@
+.interest-notification {
+    background-color: #fff3cd;
+    border-left: 4px solid #ffc107;
+    padding: 15px;
+    margin-bottom: 15px;
+    border-radius: 5px;
+}
+
+@media (max-width: 575.98px) {
+    .interest-notification {
+        padding: 10px;
+        font-size: 0.9rem;
+    }
+}
+
+.listing-thumbnail-small {
+    width: 40px;
+    height: 40px;
+}
+
+.user-avatar {
+    width: 35px;
+    height: 35px;
+}

@@ -7,14 +7,10 @@
     <h1 class="h2">{{ panel|capfirst }}</h1>
     {% if panel == 'notifications' %}
         <p class="text-muted">Activity from the last 20 days</p>
-        {% include 'inbox/notice_form.html' %}
+        {% include 'accounts/inbox/notice_form.html' %}
     {% endif %}
     <div data-inbox-panel="{{ panel }}">
-        {% if panel == 'chats' %}
-            {% include 'inbox/chats.html' %}
-        {% else %}
-            {% include 'inbox/notifications.html' %}
-        {% endif %}
+        {% include panel_template %}
     </div>
 </section>
 {% endblock %}

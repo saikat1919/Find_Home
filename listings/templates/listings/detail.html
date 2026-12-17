@@ -1,6 +1,10 @@
 {% extends 'base.html' %}
 {% load static %}
 
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'listings/css/listings.css' %}">
+{% endblock %}
+
 {% block title %}{{ listing.title }} - Find Home{% endblock %}
 
 {% block content %}
@@ -257,5 +261,6 @@
 {% endblock %}
 
 {% block extra_js %}
-<script src="{% static 'js/listing-detail.js' %}"></script>
+<script src="{% static 'listings/js/listing-actions.js' %}"></script>
+<script src="{% static 'listings/js/listing-detail.js' %}"></script>
 {% endblock %}

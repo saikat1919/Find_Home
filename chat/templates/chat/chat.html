@@ -1,6 +1,10 @@
 {% extends 'base.html' %}
 {% load static %}
 
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'chat/css/chat.css' %}">
+{% endblock %}
+
 {% block title %}Chat - {{ listing.title }} - Find Home{% endblock %}
 
 {% block content %}
@@ -66,5 +70,5 @@
 {% endblock %}
 
 {% block extra_js %}
-<script src="{% static 'js/chat.js' %}?v=2"></script>
+<script src="{% static 'chat/js/chat.js' %}"></script>
 {% endblock %}

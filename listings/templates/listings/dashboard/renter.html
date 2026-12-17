@@ -1,4 +1,9 @@
 {% extends 'base.html' %}
+{% load static %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'listings/css/dashboard.css' %}">
+{% endblock %}
 
 {% block title %}Dashboard - Find Home{% endblock %}
 
@@ -13,7 +18,7 @@
         </div>
         
         <div class="row">
-            <div class="col-12">{% include 'inbox/dashboard_panel.html' %}</div>
+            <div class="col-12">{% include 'accounts/inbox/dashboard_panel.html' %}</div>
             <div class="col-md-6">
                 <div class="card mb-4">
                     <div class="card-header">
